@@ -254,7 +254,7 @@ public class AshaLauncher extends MIDlet implements CommandListener {
                 InputStream is = null;
                 try {
                     if (videoControl != null) {
-                        byte[] imgData = videoControl.getSnapshot("encoding=jpeg&width=320&height=240");
+                        byte[] imgData = videoControl.getSnapshot("encoding=jpeg&width=640&height=480");
                         inchideCamera();
                         
                         gptOutput = new Form("Analiza Poza AI");
