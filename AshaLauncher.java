@@ -45,7 +45,6 @@ public class AshaLauncher extends MIDlet implements CommandListener {
         meniuSecret.append("3. Camera Foto", null);
         meniuSecret.append("4. Blocheaza (Calculator)", null);
         meniuSecret.addCommand(cmdDeschide);
-        meniuSecret.setSelectCommand(cmdDeschide);
         meniuSecret.setCommandListener(this);
 
         display.setCurrent(calcCanvas);
@@ -164,7 +163,6 @@ public class AshaLauncher extends MIDlet implements CommandListener {
         caleCurenta = cale;
         listaFisiere = new List("SD Card", List.IMPLICIT);
         listaFisiere.addCommand(cmdDeschide);
-        listaFisiere.setSelectCommand(cmdDeschide);
         listaFisiere.addCommand(cmdInapoiMeniu);
         listaFisiere.setCommandListener(this);
         display.setCurrent(listaFisiere);
