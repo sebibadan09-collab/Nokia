@@ -198,6 +198,7 @@ public class AshaLauncher extends MIDlet implements CommandListener {
             }
         }).start();
     }
+
     private void citesteFisierSD(final String caleFisier) {
         continutFisier = new Form("Vizualizare Fisier");
         continutFisier.append("Se incarca...");
@@ -235,8 +236,6 @@ public class AshaLauncher extends MIDlet implements CommandListener {
                 }
             }
         }).start();
-    }
-
     }
     private void deschideCamera(boolean pentruAI) {
         cameraForm = new Form(pentruAI ? "Camera AI" : "Camera Nokia");
