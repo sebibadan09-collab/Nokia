@@ -17,14 +17,15 @@ jobs:
           distribution: 'temurin'
           java-version: '8'
 
-      - name: Descarca libraria Nokia J2ME
+      - name: Descarca librariile Nokia J2ME
         run: |
           mkdir -p libs classes
-          curl -L -o libs/j2me.jar https://github.com
+          curl -fSL -o libs/cldc.jar https://maven.org
+          curl -fSL -o libs/midp.jar https://maven.org
 
       - name: Compileaza si creeaza JAR
         run: |
-          javac -source 1.3 -target 1.3 -bootclasspath libs/j2me.jar -d classes AshaLauncher.java
+          javac -source 1.3 -target 1.3 -bootclasspath libs/cldc.jar:libs/midp.jar -d classes AshaLauncher.java
           echo "MIDlet-Name: AshaLauncher" > MANIFEST.MF
           echo "MIDlet-Version: 1.0.0" >> MANIFEST.MF
           echo "MIDlet-Vendor: Custom" >> MANIFEST.MF
