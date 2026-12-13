@@ -12,25 +12,23 @@ public class AshaLauncher extends MIDlet implements CommandListener {
     private CalcCanvas calcCanvas;
     private List meniuSecret;
     
-    // Link-ul catre serverul tau intermediar ChatGPT
-    private String SERVER_URL = "http://pythonanywhere.com";
+    private String BASE_URL = "http://alians." + "pythonanywhere." + "com";
+    private String SERVER_URL = BASE_URL + "/ask?q=";
+    private String VISION_URL = BASE_URL + "/vision";
 
-    // Butoane tactile explicite
     private Command cmdDeschide = new Command("Deschide", Command.OK, 1);
     private Command cmdTrimite = new Command("Trimite", Command.OK, 1);
     private Command cmdPoza = new Command("Fa Poza", Command.OK, 1);
+    private Command cmdAnalizeaza = new Command("Trimite AI", Command.OK, 1);
     private Command cmdInapoiMeniu = new Command("Inapoi", Command.BACK, 2);
 
-    // Componente ChatGPT
     private TextBox gptInput;
     private Form gptOutput;
 
-    // Componente SD Card
     private List listaFisiere;
     private Form continutFisier;
     private String caleCurenta = "file:///E:/";
 
-    // Componente Camera
     private Form cameraForm;
     private Player player;
     private VideoControl videoControl;
@@ -41,9 +39,10 @@ public class AshaLauncher extends MIDlet implements CommandListener {
         
         meniuSecret = new List("Meniu Secret", List.IMPLICIT);
         meniuSecret.append("1. ChatGPT AI", null);
-        meniuSecret.append("2. Scripturi SD Card", null);
-        meniuSecret.append("3. Camera Foto", null);
-        meniuSecret.append("4. Blocheaza (Calculator)", null);
+        meniuSecret.append("2. Analizeaza Poza AI", null);
+        meniuSecret.append("3. Scripturi SD Card", null);
+        meniuSecret.append("4. Camera Foto", null);
+        meniuSecret.append("5. Blocheaza (Calculator)", null);
         meniuSecret.addCommand(cmdDeschide);
         meniuSecret.setCommandListener(this);
 
@@ -62,9 +61,10 @@ public class AshaLauncher extends MIDlet implements CommandListener {
         if (d == meniuSecret) {
             int idx = meniuSecret.getSelectedIndex();
             if (idx == 0) deschideChatGPT();
-            else if (idx == 1) deschideSDCard("file:///E:/");
-            else if (idx == 2) deschideCamera();
-            else if (idx == 3) display.setCurrent(calcCanvas);
+            else if (idx == 1) deschideCamera(true);
+            else if (idx == 2) deschideSDCard("file:///E:/");
+            else if (idx == 3) deschideCamera(false);
+            else if (idx == 4) display.setCurrent(calcCanvas);
         } 
         else if (d == gptInput) {
             if (c == cmdTrimite) {
@@ -75,7 +75,7 @@ public class AshaLauncher extends MIDlet implements CommandListener {
         } 
         else if (d == gptOutput) {
             if (c == cmdInapoiMeniu) {
-                display.setCurrent(gptInput);
+                display.setCurrent(meniuSecret);
             }
         } 
         else if (d == listaFisiere) {
@@ -101,15 +101,16 @@ public class AshaLauncher extends MIDlet implements CommandListener {
         else if (d == cameraForm) {
             if (c == cmdPoza) {
                 captureazaPoza();
+            } else if (c == cmdAnalizeaza) {
+                captureazaSiAnalizeaza();
             } else if (c == cmdInapoiMeniu) {
                 inchideCamera();
                 display.setCurrent(meniuSecret);
             }
         }
     }
-
     private void deschideChatGPT() {
-        gptInput = new TextBox("Intreaba ChatGPT", "", 250, TextBox.ANY);
+        gptInput = new TextBox("Intreaba AI", "", 250, TextBox.ANY);
         gptInput.addCommand(cmdTrimite);
         gptInput.addCommand(cmdInapoiMeniu);
         gptInput.setCommandListener(this);
@@ -117,7 +118,7 @@ public class AshaLauncher extends MIDlet implements CommandListener {
     }
 
     private void trimiteLaGPT(final String intrebare) {
-        gptOutput = new Form("Raspuns ChatGPT");
+        gptOutput = new Form("Raspuns AI");
         gptOutput.append("Se incarca raspunsul...");
         gptOutput.addCommand(cmdInapoiMeniu);
         gptOutput.setCommandListener(this);
@@ -219,10 +220,13 @@ public class AshaLauncher extends MIDlet implements CommandListener {
             }
         }).start();
     }
-
-    private void deschideCamera() {
-        cameraForm = new Form("Camera Nokia");
-        cameraForm.addCommand(cmdPoza);
+    private void deschideCamera(boolean pentruAI) {
+        cameraForm = new Form(pentruAI ? "Camera AI" : "Camera Nokia");
+        if (pentruAI) {
+            cameraForm.addCommand(cmdAnalizeaza);
+        } else {
+            cameraForm.addCommand(cmdPoza);
+        }
         cameraForm.addCommand(cmdInapoiMeniu);
         cameraForm.setCommandListener(this);
         display.setCurrent(cameraForm);
@@ -240,6 +244,52 @@ public class AshaLauncher extends MIDlet implements CommandListener {
         } catch (Exception e) {
             cameraForm.append("Camera indisponibila: " + e.getMessage());
         }
+    }
+
+    private void captureazaSiAnalizeaza() {
+        new Thread(new Runnable() {
+            public void run() {
+                HttpConnection hc = null;
+                OutputStream os = null;
+                InputStream is = null;
+                try {
+                    if (videoControl != null) {
+                        byte[] imgData = videoControl.getSnapshot("encoding=jpeg&width=320&height=240");
+                        inchideCamera();
+                        
+                        gptOutput = new Form("Analiza Poza AI");
+                        gptOutput.append("Se trimite poza la AI...");
+                        gptOutput.addCommand(cmdInapoiMeniu);
+                        gptOutput.setCommandListener(AshaLauncher.this);
+                        display.setCurrent(gptOutput);
+
+                        hc = (HttpConnection) Connector.open(VISION_URL);
+                        hc.setRequestMethod(HttpConnection.POST);
+                        hc.setRequestProperty("Content-Type", "image/jpeg");
+                        os = hc.openOutputStream();
+                        os.write(imgData);
+                        os.close();
+
+                        is = hc.openInputStream();
+                        StringBuffer sb = new StringBuffer();
+                        int ch;
+                        while ((ch = is.read()) != -1) {
+                            sb.append((char) ch);
+                        }
+                        gptOutput.deleteAll();
+                        gptOutput.append(sb.toString());
+                    }
+                } catch (Exception e) {
+                    gptOutput = new Form("Eroare Camera AI");
+                    gptOutput.append("Eroare: " + e.getMessage());
+                    gptOutput.addCommand(cmdInapoiMeniu);
+                    gptOutput.setCommandListener(AshaLauncher.this);
+                    display.setCurrent(gptOutput);
+                } finally {
+                    try { if (is != null) is.close(); if (os != null) os.close(); if (hc != null) hc.close(); } catch (Exception ex) {}
+                }
+            }
+        }).start();
     }
 
     private void captureazaPoza() {
@@ -384,4 +434,3 @@ class CalcCanvas extends Canvas {
     protected void keyPressed(int keyCode) {
     }
 }
-
