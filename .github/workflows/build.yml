@@ -8,106 +8,35 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Descarca codul
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Instaleaza Java 8
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '8'
 
-      - name: Pregateste mediul Nokia J2ME
+      - name: Creeaza libraria J2ME
         run: |
-          mkdir -p stub/javax/microedition/midlet stub/javax/microedition/lcdui classes
-          
-          cat << 'EOF' > stub/javax/microedition/midlet/MIDlet.java
-          package javax.microedition.midlet;
-          public abstract class MIDlet {
-              protected abstract void startApp();
-              protected abstract void pauseApp();
-              protected abstract void destroyApp(boolean u);
-          }
-          EOF
+          mkdir -p s/javax/microedition/midlet s/javax/microedition/lcdui c
+          printf 'package javax.microedition.midlet;\npublic abstract class MIDlet { protected abstract void startApp(); protected abstract void pauseApp(); protected abstract void destroyApp(boolean u); }' > s/javax/microedition/midlet/MIDlet.java
+          printf 'package javax.microedition.lcdui;\npublic abstract class Displayable {}' > s/javax/microedition/lcdui/Displayable.java
+          printf 'package javax.microedition.lcdui;\nimport javax.microedition.midlet.MIDlet;\npublic class Display { public static Display getDisplay(MIDlet m) { return new Display(); } public void setCurrent(Displayable d) {} public void setCurrent(Alert a, Displayable d) {} }' > s/javax/microedition/lcdui/Display.java
+          printf 'package javax.microedition.lcdui;\npublic class AlertType { public static final AlertType INFO = new AlertType(); }' > s/javax/microedition/lcdui/AlertType.java
+          printf 'package javax.microedition.lcdui;\npublic class Image {}' > s/javax/microedition/lcdui/Image.java
+          printf 'package javax.microedition.lcdui;\npublic class Alert extends Displayable { public Alert(String t, String text, Image i, AlertType type) {} public void setTimeout(int time) {} }' > s/javax/microedition/lcdui/Alert.java
+          printf 'package javax.microedition.lcdui;\npublic class Graphics { public static final int TOP = 16, HCENTER = 1, RIGHT = 8; public void setColor(int rgb) {} public void fillRect(int x, int y, int w, int h) {} public void drawRect(int x, int y, int w, int h) {} public void drawString(String s, int x, int y, int a) {} }' > s/javax/microedition/lcdui/Graphics.java
+          printf 'package javax.microedition.lcdui;\npublic abstract class Canvas extends Displayable { public void setFullScreenMode(boolean mode) {} public int getWidth() { return 240; } public int getHeight() { return 320; } public final void repaint() {} protected abstract void paint(Graphics g); protected void pointerPressed(int x, int y) {} protected void keyPressed(int keyCode) {} }' > s/javax/microedition/lcdui/Canvas.java
+          javac -source 1.3 -target 1.3 -d s s/javax/microedition/midlet/*.java s/javax/microedition/lcdui/*.java
+          jar cf j2me.jar -C s javax
 
-          cat << 'EOF' > stub/javax/microedition/lcdui/Displayable.java
-          package javax.microedition.lcdui;
-          public abstract class Displayable {}
-          EOF
-
-          cat << 'EOF' > stub/javax/microedition/lcdui/Display.java
-          package javax.microedition.lcdui;
-          import javax.microedition.midlet.MIDlet;
-          public class Display {
-              public static Display getDisplay(MIDlet m) { return new Display(); }
-              public void setCurrent(Displayable d) {}
-              public void setCurrent(Alert a, Displayable d) {}
-          }
-          EOF
-
-          cat << 'EOF' > stub/javax/microedition/lcdui/AlertType.java
-          package javax.microedition.lcdui;
-          public class AlertType {
-              public static final AlertType INFO = new AlertType();
-          }
-          EOF
-
-          cat << 'EOF' > stub/javax/microedition/lcdui/Image.java
-          package javax.microedition.lcdui;
-          public class Image {}
-          EOF
-
-          cat << 'EOF' > stub/javax/microedition/lcdui/Alert.java
-          package javax.microedition.lcdui;
-          public class Alert extends Displayable {
-              public Alert(String t, String text, Image i, AlertType type) {}
-              public void setTimeout(int time) {}
-          }
-          EOF
-
-          cat << 'EOF' > stub/javax/microedition/lcdui/Graphics.java
-          package javax.microedition.lcdui;
-          public class Graphics {
-              public static final int TOP = 16, HCENTER = 1, RIGHT = 8;
-              public void setColor(int rgb) {}
-              public void fillRect(int x, int y, int w, int h) {}
-              public void drawRect(int x, int y, int w, int h) {}
-              public void drawString(String s, int x, int y, int a) {}
-          }
-          EOF
-
-          cat << 'EOF' > stub/javax/microedition/lcdui/Canvas.java
-          package javax.microedition.lcdui;
-          public abstract class Canvas extends Displayable {
-              public void setFullScreenMode(boolean mode) {}
-              public int getWidth() { return 240; }
-              public int getHeight() { return 320; }
-              public final void repaint() {}
-              protected abstract void paint(Graphics g);
-              protected void pointerPressed(int x, int y) {}
-              protected void keyPressed(int keyCode) {}
-          }
-          EOF
-
-          javac -source 1.3 -target 1.3 -d stub stub/javax/microedition/midlet/*.java stub/javax/microedition/lcdui/*.java
-          jar cf j2me.jar -C stub javax
-
-      - name: Compileaza si creeaza JAR
+      - name: Compileaza JAR
         run: |
-          javac -source 1.3 -target 1.3 -cp j2me.jar -d classes AshaLauncher.java
-          echo "MIDlet-Name: AshaLauncher" > MANIFEST.MF
-          echo "MIDlet-Version: 1.0.0" >> MANIFEST.MF
-          echo "MIDlet-Vendor: Custom" >> MANIFEST.MF
-          echo "MIDlet-1: AshaLauncher, , AshaLauncher" >> MANIFEST.MF
-          echo "MicroEdition-Profile: MIDP-2.1" >> MANIFEST.MF
-          echo "MicroEdition-Configuration: CLDC-1.1" >> MANIFEST.MF
-          jar cfm AshaLauncher.jar MANIFEST.MF -C classes .
+          javac -source 1.3 -target 1.3 -cp j2me.jar -d c AshaLauncher.java
+          printf 'MIDlet-Name: AshaLauncher\nMIDlet-Version: 1.0.0\nMIDlet-Vendor: Custom\nMIDlet-1: AshaLauncher, , AshaLauncher\nMicroEdition-Profile: MIDP-2.1\nMicroEdition-Configuration: CLDC-1.1\n' > MANIFEST.MF
+          jar cfm AshaLauncher.jar MANIFEST.MF -C c .
 
-      - name: Pregateste fisierul pentru descarcare
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: AshaLauncher-Nokia
           path: AshaLauncher.jar
 
-          name: AshaLauncher-Nokia
-          path: AshaLauncher.jar
