@@ -198,10 +198,9 @@ public class AshaLauncher extends MIDlet implements CommandListener {
             }
         }).start();
     }
-
     private void citesteFisierSD(final String caleFisier) {
-        continutFisier = new Form("Continut Fisier");
-        continutFisier.append("Se citeste...");
+        continutFisier = new Form("Vizualizare Fisier");
+        continutFisier.append("Se incarca...");
         continutFisier.addCommand(cmdInapoiMeniu);
         continutFisier.setCommandListener(this);
         display.setCurrent(continutFisier);
@@ -211,23 +210,33 @@ public class AshaLauncher extends MIDlet implements CommandListener {
                 try {
                     FileConnection fc = (FileConnection) Connector.open(caleFisier, Connector.READ);
                     InputStream is = fc.openInputStream();
-                    StringBuffer sb = new StringBuffer();
-                    int ch;
-                    int count = 0;
-                    while ((ch = is.read()) != -1 && count < 1500) {
-                        sb.append((char) ch);
-                        count++;
+                    String numeMic = caleFisier.toLowerCase();
+
+                    if (numeMic.endsWith(".png") || numeMic.endsWith(".jpg") || numeMic.endsWith(".jpeg")) {
+                        Image img = Image.createImage(is);
+                        continutFisier.deleteAll();
+                        continutFisier.append(new ImageItem(null, img, ImageItem.LAYOUT_CENTER, "Imagine"));
+                    } else {
+                        StringBuffer sb = new StringBuffer();
+                        int ch;
+                        int count = 0;
+                        while ((ch = is.read()) != -1 && count < 1500) {
+                            sb.append((char) ch);
+                            count++;
+                        }
+                        continutFisier.deleteAll();
+                        continutFisier.append(sb.toString());
                     }
                     is.close();
                     fc.close();
-                    continutFisier.deleteAll();
-                    continutFisier.append(sb.toString());
                 } catch (Exception e) {
                     continutFisier.deleteAll();
-                    continutFisier.append("Nu pot citi fisierul.");
+                    continutFisier.append("Nu pot deschide fisierul: " + e.getMessage());
                 }
             }
         }).start();
+    }
+
     }
     private void deschideCamera(boolean pentruAI) {
         cameraForm = new Form(pentruAI ? "Camera AI" : "Camera Nokia");
