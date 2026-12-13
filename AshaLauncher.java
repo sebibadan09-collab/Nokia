@@ -27,7 +27,7 @@ public class AshaLauncher extends MIDlet implements CommandListener {
 
     private List listaFisiere;
     private Form continutFisier;
-    private String caleCurenta = "file:///E:/";
+    private String caleCurenta = "ROOT";
 
     private Form cameraForm;
     private Player player;
@@ -62,7 +62,7 @@ public class AshaLauncher extends MIDlet implements CommandListener {
             int idx = meniuSecret.getSelectedIndex();
             if (idx == 0) deschideChatGPT();
             else if (idx == 1) deschideCamera(true);
-            else if (idx == 2) deschideSDCard("file:///E:/");
+            else if (idx == 2) deschideSDCard("ROOT");
             else if (idx == 3) deschideCamera(false);
             else if (idx == 4) display.setCurrent(calcCanvas);
         } 
@@ -86,7 +86,11 @@ public class AshaLauncher extends MIDlet implements CommandListener {
                 if (sel >= 0) {
                     String selectat = listaFisiere.getString(sel);
                     if (selectat.endsWith("/")) {
-                        deschideSDCard(caleCurenta + selectat);
+                        if (caleCurenta.equals("ROOT")) {
+                            deschideSDCard("file:///" + selectat);
+                        } else {
+                            deschideSDCard(caleCurenta + selectat);
+                        }
                     } else {
                         citesteFisierSD(caleCurenta + selectat);
                     }
@@ -162,7 +166,7 @@ public class AshaLauncher extends MIDlet implements CommandListener {
 
     private void deschideSDCard(final String cale) {
         caleCurenta = cale;
-        listaFisiere = new List("SD Card", List.IMPLICIT);
+        listaFisiere = new List(cale.equals("ROOT") ? "Alege Memoria" : "Fisiere", List.IMPLICIT);
         listaFisiere.addCommand(cmdDeschide);
         listaFisiere.addCommand(cmdInapoiMeniu);
         listaFisiere.setCommandListener(this);
@@ -171,25 +175,28 @@ public class AshaLauncher extends MIDlet implements CommandListener {
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    FileConnection fc = null;
-                    try {
-                        fc = (FileConnection) Connector.open(cale, Connector.READ);
-                    } catch (Exception ex) {
-                        caleCurenta = "file:///c:/";
-                        fc = (FileConnection) Connector.open(caleCurenta, Connector.READ);
+                    if (cale.equals("ROOT")) {
+                        Enumeration roots = FileSystemRegistry.listRoots();
+                        if (roots != null) {
+                            while (roots.hasMoreElements()) {
+                                listaFisiere.append((String) roots.nextElement(), null);
+                            }
+                        }
+                        listaFisiere.append("E:/", null);
+                    } else {
+                        FileConnection fc = (FileConnection) Connector.open(cale, Connector.READ);
+                        Enumeration lista = fc.list();
+                        while (lista.hasMoreElements()) {
+                            listaFisiere.append((String) lista.nextElement(), null);
+                        }
+                        fc.close();
                     }
-                    Enumeration lista = fc.list();
-                    while (lista.hasMoreElements()) {
-                        listaFisiere.append((String) lista.nextElement(), null);
-                    }
-                    fc.close();
                 } catch (Exception e) {
-                    listaFisiere.append("Card gol sau lipsa acces", null);
+                    listaFisiere.append("Eroare acces: " + e.getMessage(), null);
                 }
             }
         }).start();
     }
-
     private void citesteFisierSD(final String caleFisier) {
         continutFisier = new Form("Continut Fisier");
         continutFisier.append("Se citeste...");
@@ -220,6 +227,7 @@ public class AshaLauncher extends MIDlet implements CommandListener {
             }
         }).start();
     }
+
     private void deschideCamera(boolean pentruAI) {
         cameraForm = new Form(pentruAI ? "Camera AI" : "Camera Nokia");
         if (pentruAI) {
@@ -298,7 +306,8 @@ public class AshaLauncher extends MIDlet implements CommandListener {
                 try {
                     if (videoControl != null) {
                         byte[] imgData = videoControl.getSnapshot(null);
-                        String numePoza = caleCurenta + "Poza_" + System.currentTimeMillis() + ".jpg";
+                        String folderSalvare = caleCurenta.equals("ROOT") ? "file:///E:/" : caleCurenta;
+                        String numePoza = folderSalvare + "Poza_" + System.currentTimeMillis() + ".jpg";
                         FileConnection fc = (FileConnection) Connector.open(numePoza, Connector.READ_WRITE);
                         if (!fc.exists()) fc.create();
                         OutputStream os = fc.openOutputStream();
@@ -325,112 +334,5 @@ public class AshaLauncher extends MIDlet implements CommandListener {
                 player = null;
             }
         } catch (Exception e) {}
-    }
-}
-class CalcCanvas extends Canvas {
-    private AshaLauncher midlet;
-    private String ecran = "";
-    private String secventaTaste = "";
-    private final String[] butoane = {
-        "7", "8", "9", "/",
-        "4", "5", "6", "*",
-        "1", "2", "3", "-",
-        "C", "0", "=", "+"
-    };
-
-    public CalcCanvas(AshaLauncher midlet) {
-        this.midlet = midlet;
-        setFullScreenMode(true);
-    }
-
-    protected void paint(Graphics g) {
-        int w = getWidth();
-        int h = getHeight();
-
-        g.setColor(0x003399);
-        g.fillRect(0, 0, w, h);
-
-        g.setColor(0x001A4D);
-        g.fillRect(10, 15, w - 20, 45);
-        g.setColor(0xFFFFFF);
-        g.drawRect(10, 15, w - 20, 45);
-        g.drawString(ecran, w - 18, 30, Graphics.TOP | Graphics.RIGHT);
-
-        int btnW = (w - 20) / 4;
-        int btnH = (h - 75) / 4;
-        for (int i = 0; i < 16; i++) {
-            int col = i % 4;
-            int row = i / 4;
-            int x = 10 + col * btnW;
-            int y = 70 + row * btnH;
-
-            g.setColor(0x0055CC);
-            g.fillRect(x + 2, y + 2, btnW - 4, btnH - 4);
-            g.setColor(0xFFFFFF);
-            g.drawRect(x + 2, y + 2, btnW - 4, btnH - 4);
-            g.drawString(butoane[i], x + btnW / 2, y + btnH / 2 - 6, Graphics.TOP | Graphics.HCENTER);
-        }
-    }
-
-    protected void pointerPressed(int x, int y) {
-        int w = getWidth();
-        int h = getHeight();
-        int btnW = (w - 20) / 4;
-        int btnH = (h - 75) / 4;
-
-        if (y > 70) {
-            int col = (x - 10) / btnW;
-            int row = (y - 70) / btnH;
-            int index = row * 4 + col;
-
-            if (index >= 0 && index < 16) {
-                proceseazaApasare(butoane[index]);
-            }
-        }
-    }
-
-    private void proceseazaApasare(String tasta) {
-        secventaTaste += tasta;
-        if (secventaTaste.endsWith("147=")) {
-            secventaTaste = "";
-            ecran = "";
-            midlet.deschideMeniuSecret();
-            repaint();
-            return;
-        }
-
-        if (tasta.equals("C")) {
-            ecran = "";
-            secventaTaste = "";
-        } else if (tasta.equals("=")) {
-            ecran = calculeazaSimplu(ecran);
-        } else {
-            ecran += tasta;
-        }
-        repaint();
-    }
-
-    private String calculeazaSimplu(String expr) {
-        try {
-            if (expr.indexOf('+') > 0) {
-                int p = expr.indexOf('+');
-                return String.valueOf(Integer.parseInt(expr.substring(0, p)) + Integer.parseInt(expr.substring(p + 1)));
-            } else if (expr.indexOf('-') > 0) {
-                int p = expr.indexOf('-');
-                return String.valueOf(Integer.parseInt(expr.substring(0, p)) - Integer.parseInt(expr.substring(p + 1)));
-            } else if (expr.indexOf('*') > 0) {
-                int p = expr.indexOf('*');
-                return String.valueOf(Integer.parseInt(expr.substring(0, p)) * Integer.parseInt(expr.substring(p + 1)));
-            } else if (expr.indexOf('/') > 0) {
-                int p = expr.indexOf('/');
-                return String.valueOf(Integer.parseInt(expr.substring(0, p)) / Integer.parseInt(expr.substring(p + 1)));
-            }
-        } catch (Exception e) {
-            return "Eroare";
-        }
-        return expr;
-    }
-
-    protected void keyPressed(int keyCode) {
     }
 }
