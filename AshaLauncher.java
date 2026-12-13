@@ -5,7 +5,7 @@ import javax.microedition.io.file.*;
 import javax.microedition.media.*;
 import javax.microedition.media.control.*;
 import java.io.*;
-import java.util.*;
+import java.util.Enumeration;
 
 public class AshaLauncher extends MIDlet implements CommandListener {
     private Display display;
