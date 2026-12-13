@@ -12,21 +12,28 @@ public class AshaLauncher extends MIDlet implements CommandListener {
     private CalcCanvas calcCanvas;
     private List meniuSecret;
     
+    // Link-ul catre serverul tau intermediar ChatGPT
     private String SERVER_URL = "http://pythonanywhere.com";
 
-    private TextBox gptInput;
-    private Form gptOutput;
+    // Butoane tactile explicite
+    private Command cmdDeschide = new Command("Deschide", Command.OK, 1);
     private Command cmdTrimite = new Command("Trimite", Command.OK, 1);
+    private Command cmdPoza = new Command("Fa Poza", Command.OK, 1);
     private Command cmdInapoiMeniu = new Command("Inapoi", Command.BACK, 2);
 
+    // Componente ChatGPT
+    private TextBox gptInput;
+    private Form gptOutput;
+
+    // Componente SD Card
     private List listaFisiere;
     private Form continutFisier;
     private String caleCurenta = "file:///E:/";
 
+    // Componente Camera
     private Form cameraForm;
     private Player player;
     private VideoControl videoControl;
-    private Command cmdPoza = new Command("Fa Poza", Command.OK, 1);
 
     public void startApp() {
         display = Display.getDisplay(this);
@@ -37,6 +44,8 @@ public class AshaLauncher extends MIDlet implements CommandListener {
         meniuSecret.append("2. Scripturi SD Card", null);
         meniuSecret.append("3. Camera Foto", null);
         meniuSecret.append("4. Blocheaza (Calculator)", null);
+        meniuSecret.addCommand(cmdDeschide);
+        meniuSecret.setSelectCommand(cmdDeschide);
         meniuSecret.setCommandListener(this);
 
         display.setCurrent(calcCanvas);
@@ -50,7 +59,6 @@ public class AshaLauncher extends MIDlet implements CommandListener {
     public void deschideMeniuSecret() {
         display.setCurrent(meniuSecret);
     }
-
     public void commandAction(Command c, Displayable d) {
         if (d == meniuSecret) {
             int idx = meniuSecret.getSelectedIndex();
@@ -75,11 +83,14 @@ public class AshaLauncher extends MIDlet implements CommandListener {
             if (c == cmdInapoiMeniu) {
                 display.setCurrent(meniuSecret);
             } else {
-                String selectat = listaFisiere.getString(listaFisiere.getSelectedIndex());
-                if (selectat.endsWith("/")) {
-                    deschideSDCard(caleCurenta + selectat);
-                } else {
-                    citesteFisierSD(caleCurenta + selectat);
+                int sel = listaFisiere.getSelectedIndex();
+                if (sel >= 0) {
+                    String selectat = listaFisiere.getString(sel);
+                    if (selectat.endsWith("/")) {
+                        deschideSDCard(caleCurenta + selectat);
+                    } else {
+                        citesteFisierSD(caleCurenta + selectat);
+                    }
                 }
             }
         } 
@@ -97,6 +108,7 @@ public class AshaLauncher extends MIDlet implements CommandListener {
             }
         }
     }
+
     private void deschideChatGPT() {
         gptInput = new TextBox("Intreaba ChatGPT", "", 250, TextBox.ANY);
         gptInput.addCommand(cmdTrimite);
@@ -150,7 +162,9 @@ public class AshaLauncher extends MIDlet implements CommandListener {
 
     private void deschideSDCard(final String cale) {
         caleCurenta = cale;
-        listaFisiere = new List("SD: " + cale, List.IMPLICIT);
+        listaFisiere = new List("SD Card", List.IMPLICIT);
+        listaFisiere.addCommand(cmdDeschide);
+        listaFisiere.setSelectCommand(cmdDeschide);
         listaFisiere.addCommand(cmdInapoiMeniu);
         listaFisiere.setCommandListener(this);
         display.setCurrent(listaFisiere);
@@ -158,14 +172,20 @@ public class AshaLauncher extends MIDlet implements CommandListener {
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    FileConnection fc = (FileConnection) Connector.open(cale, Connector.READ);
+                    FileConnection fc = null;
+                    try {
+                        fc = (FileConnection) Connector.open(cale, Connector.READ);
+                    } catch (Exception ex) {
+                        caleCurenta = "file:///c:/";
+                        fc = (FileConnection) Connector.open(caleCurenta, Connector.READ);
+                    }
                     Enumeration lista = fc.list();
                     while (lista.hasMoreElements()) {
                         listaFisiere.append((String) lista.nextElement(), null);
                     }
                     fc.close();
                 } catch (Exception e) {
-                    listaFisiere.append("Eroare SD Card: " + e.getMessage(), null);
+                    listaFisiere.append("Card gol sau lipsa acces", null);
                 }
             }
         }).start();
@@ -196,7 +216,7 @@ public class AshaLauncher extends MIDlet implements CommandListener {
                     continutFisier.append(sb.toString());
                 } catch (Exception e) {
                     continutFisier.deleteAll();
-                    continutFisier.append("Nu pot citi fisierul: " + e.getMessage());
+                    continutFisier.append("Nu pot citi fisierul.");
                 }
             }
         }).start();
@@ -220,7 +240,7 @@ public class AshaLauncher extends MIDlet implements CommandListener {
             }
             player.start();
         } catch (Exception e) {
-            cameraForm.append("Eroare camera: " + e.getMessage());
+            cameraForm.append("Camera indisponibila: " + e.getMessage());
         }
     }
 
@@ -230,19 +250,19 @@ public class AshaLauncher extends MIDlet implements CommandListener {
                 try {
                     if (videoControl != null) {
                         byte[] imgData = videoControl.getSnapshot(null);
-                        String numePoza = "file:///E:/Poza_" + System.currentTimeMillis() + ".jpg";
+                        String numePoza = caleCurenta + "Poza_" + System.currentTimeMillis() + ".jpg";
                         FileConnection fc = (FileConnection) Connector.open(numePoza, Connector.READ_WRITE);
                         if (!fc.exists()) fc.create();
                         OutputStream os = fc.openOutputStream();
                         os.write(imgData);
                         os.close();
                         fc.close();
-                        Alert a = new Alert("Salvat", "Poza salvata pe SD Card!", null, AlertType.INFO);
+                        Alert a = new Alert("Salvat", "Poza salvata!", null, AlertType.INFO);
                         a.setTimeout(1500);
                         display.setCurrent(a, cameraForm);
                     }
                 } catch (Exception e) {
-                    Alert a = new Alert("Eroare", "Eroare salvare: " + e.getMessage(), null, AlertType.ERROR);
+                    Alert a = new Alert("Eroare", "Eroare salvare poza.", null, AlertType.ERROR);
                     display.setCurrent(a, cameraForm);
                 }
             }
@@ -366,3 +386,4 @@ class CalcCanvas extends Canvas {
     protected void keyPressed(int keyCode) {
     }
 }
+
