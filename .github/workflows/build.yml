@@ -17,15 +17,84 @@ jobs:
           distribution: 'temurin'
           java-version: '8'
 
-      - name: Descarca librariile Nokia J2ME
+      - name: Pregateste mediul Nokia J2ME
         run: |
-          mkdir -p libs classes
-          curl -fSL -o libs/cldc.jar https://maven.org
-          curl -fSL -o libs/midp.jar https://maven.org
+          mkdir -p stub/javax/microedition/midlet stub/javax/microedition/lcdui classes
+          
+          cat << 'EOF' > stub/javax/microedition/midlet/MIDlet.java
+          package javax.microedition.midlet;
+          public abstract class MIDlet {
+              protected abstract void startApp();
+              protected abstract void pauseApp();
+              protected abstract void destroyApp(boolean u);
+          }
+          EOF
+
+          cat << 'EOF' > stub/javax/microedition/lcdui/Displayable.java
+          package javax.microedition.lcdui;
+          public abstract class Displayable {}
+          EOF
+
+          cat << 'EOF' > stub/javax/microedition/lcdui/Display.java
+          package javax.microedition.lcdui;
+          import javax.microedition.midlet.MIDlet;
+          public class Display {
+              public static Display getDisplay(MIDlet m) { return new Display(); }
+              public void setCurrent(Displayable d) {}
+              public void setCurrent(Alert a, Displayable d) {}
+          }
+          EOF
+
+          cat << 'EOF' > stub/javax/microedition/lcdui/AlertType.java
+          package javax.microedition.lcdui;
+          public class AlertType {
+              public static final AlertType INFO = new AlertType();
+          }
+          EOF
+
+          cat << 'EOF' > stub/javax/microedition/lcdui/Image.java
+          package javax.microedition.lcdui;
+          public class Image {}
+          EOF
+
+          cat << 'EOF' > stub/javax/microedition/lcdui/Alert.java
+          package javax.microedition.lcdui;
+          public class Alert extends Displayable {
+              public Alert(String t, String text, Image i, AlertType type) {}
+              public void setTimeout(int time) {}
+          }
+          EOF
+
+          cat << 'EOF' > stub/javax/microedition/lcdui/Graphics.java
+          package javax.microedition.lcdui;
+          public class Graphics {
+              public static final int TOP = 16, HCENTER = 1, RIGHT = 8;
+              public void setColor(int rgb) {}
+              public void fillRect(int x, int y, int w, int h) {}
+              public void drawRect(int x, int y, int w, int h) {}
+              public void drawString(String s, int x, int y, int a) {}
+          }
+          EOF
+
+          cat << 'EOF' > stub/javax/microedition/lcdui/Canvas.java
+          package javax.microedition.lcdui;
+          public abstract class Canvas extends Displayable {
+              public void setFullScreenMode(boolean mode) {}
+              public int getWidth() { return 240; }
+              public int getHeight() { return 320; }
+              public final void repaint() {}
+              protected abstract void paint(Graphics g);
+              protected void pointerPressed(int x, int y) {}
+              protected void keyPressed(int keyCode) {}
+          }
+          EOF
+
+          javac -source 1.3 -target 1.3 -d stub stub/javax/microedition/midlet/*.java stub/javax/microedition/lcdui/*.java
+          jar cf j2me.jar -C stub javax
 
       - name: Compileaza si creeaza JAR
         run: |
-          javac -source 1.3 -target 1.3 -bootclasspath libs/cldc.jar:libs/midp.jar -d classes AshaLauncher.java
+          javac -source 1.3 -target 1.3 -cp j2me.jar -d classes AshaLauncher.java
           echo "MIDlet-Name: AshaLauncher" > MANIFEST.MF
           echo "MIDlet-Version: 1.0.0" >> MANIFEST.MF
           echo "MIDlet-Vendor: Custom" >> MANIFEST.MF
@@ -37,5 +106,8 @@ jobs:
       - name: Pregateste fisierul pentru descarcare
         uses: actions/upload-artifact@v4
         with:
+          name: AshaLauncher-Nokia
+          path: AshaLauncher.jar
+
           name: AshaLauncher-Nokia
           path: AshaLauncher.jar
